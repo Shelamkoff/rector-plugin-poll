@@ -1,0 +1,23 @@
+declare const _default: {
+    'plugin.poll.title': string;
+    'plugin.poll.questionPlaceholder': string;
+    'plugin.poll.optionPlaceholder': string;
+    'plugin.poll.addOption': string;
+    'plugin.poll.single': string;
+    'plugin.poll.multiple': string;
+    'plugin.poll.results': string;
+    'plugin.poll.resultsAlways': string;
+    'plugin.poll.resultsAfterVote': string;
+    'plugin.poll.resultsHidden': string;
+    'plugin.poll.sort': string;
+    'plugin.poll.selectOption': string;
+    'plugin.poll.vote': string;
+    'plugin.poll.loading': string;
+    'plugin.poll.submitting': string;
+    'plugin.poll.loadError': string;
+    'plugin.poll.emptyResults': string;
+    'plugin.poll.voters': string;
+    'plugin.poll.anonymousVoter': string;
+    'plugin.poll.delete': string;
+};
+export default _default;
