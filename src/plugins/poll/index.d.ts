@@ -8,10 +8,11 @@ import type {} from './locale/keys.js'
  */
 /**
  * Create an immutable Poll block definition with optional remote loading, voting, and live result subscription.
- * @param {{dataSource?:PollDataSource,onError?:(error:unknown)=>void|Promise<void>,maxVoters?:number,compareRevisions?:(next:string,current:string)=>number,injectStyles?:boolean,css?:string}} [config]
+ * @param {{allowVoting?:boolean,dataSource?:PollDataSource,onError?:(error:unknown)=>void|Promise<void>,maxVoters?:number,compareRevisions?:(next:string,current:string)=>number,injectStyles?:boolean,css?:string}} [config]
  * @returns {import('../../plugin-kit/types.js').BlockPluginDefinition<any>}
  */
 export function createPollPlugin(config?: {
+    allowVoting?: boolean;
     dataSource?: PollDataSource;
     onError?: (error: unknown) => void | Promise<void>;
     maxVoters?: number;
@@ -19,7 +20,7 @@ export function createPollPlugin(config?: {
     injectStyles?: boolean;
     css?: string;
 }): import("@shelamkoff/rector-model/plugin-kit/types.js").BlockPluginDefinition<any>;
-export type PollResults = import("../../shared/pollData.js").PollResults;
+export type PollResults = import("@shelamkoff/rector-model/shared/pollData.js").PollResults;
 export type PollDataSource = {
     /**
      * Load the latest results for a poll.

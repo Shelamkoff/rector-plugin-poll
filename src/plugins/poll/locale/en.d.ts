@@ -3,6 +3,7 @@ declare const _default: {
     'plugin.poll.questionPlaceholder': string;
     'plugin.poll.optionPlaceholder': string;
     'plugin.poll.addOption': string;
+    'plugin.poll.removeOption': string;
     'plugin.poll.single': string;
     'plugin.poll.multiple': string;
     'plugin.poll.results': string;

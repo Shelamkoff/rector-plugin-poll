@@ -9,6 +9,6 @@ The package uses the shared [Rector document model](https://github.com/Shelamkof
 - `@shelamkoff/rector-plugin-poll` — JavaScript module and TypeScript declarations.
 - `@shelamkoff/rector-plugin-poll/styles.css` — Stylesheet.
 
-[Original poll source and integration tests](https://github.com/Shelamkoff/rector-distribution/tree/738f6958baefc862f97d9ccd217af6fab79353fd/plugins/poll)
+[Package source](./src) · [Integration tests](https://github.com/Shelamkoff/editor/tree/master/docs/tests/integration)
 
 [MIT license](LICENSE)
