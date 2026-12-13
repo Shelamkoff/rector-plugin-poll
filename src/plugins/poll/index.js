@@ -468,11 +468,27 @@ export function createPollPlugin(config={}){
             }
           }
 
+          let projectingRuntime=false
+          let runtimeProjectionPending=false
           const projectRuntime=()=>{
-            // Native source projections may commit without calling update().
-            // Admit the current canonical owner before touching its view.
-            const next=cloneData(context.getData())
-            retainControlFocus(wrapper,()=>{data=next;project(true)})
+            // Removing a focused control can synchronously publish a new
+            // result through the host's blur listener. Finish the owned view
+            // before rebuilding it again.
+            if(projectingRuntime){
+              runtimeProjectionPending=true
+              return
+            }
+            projectingRuntime=true
+            try{
+              do{
+                runtimeProjectionPending=false
+                // Native source projections may commit without calling update().
+                const next=cloneData(context.getData())
+                retainControlFocus(wrapper,()=>{data=next;project(true)})
+              }while(runtimeProjectionPending&&!dead&&!context.signal.aborted)
+            }finally{
+              projectingRuntime=false
+            }
           }
 
           const refreshRuntime=()=>{
