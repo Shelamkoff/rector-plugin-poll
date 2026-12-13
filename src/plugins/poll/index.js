@@ -35,7 +35,7 @@ const ICON='<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewB
 /**
  * Create an immutable Poll block definition with optional remote loading, voting, and live result subscription.
  * @param {{allowVoting?:boolean,dataSource?:PollDataSource,onError?:(error:unknown)=>void|Promise<void>,maxVoters?:number,compareRevisions?:(next:string,current:string)=>number,injectStyles?:boolean,css?:string}} [config]
- * @returns {import('../../plugin-kit/types').BlockPluginDefinition<any>}
+ * @returns {import('@shelamkoff/rector-model/plugin-kit/types').BlockPluginDefinition<any>}
  */
 export function createPollPlugin(config={}){
   if(!config||typeof config!=='object'||Array.isArray(config))throw new TypeError('Poll configuration must be an object')
@@ -54,7 +54,7 @@ export function createPollPlugin(config={}){
     empty:Object.freeze({
       isEmpty:(data,context)=>isRichTextEmpty(data.question,context)&&data.options.every(option=>isRichTextEmpty(option.text,context)),
     }),
-    shortcuts:Object.freeze(/** @type {import('../../plugin-kit/types').ShortcutCapability<any>} */ ({
+    shortcuts:Object.freeze(/** @type {import('@shelamkoff/rector-model/plugin-kit/types').ShortcutCapability<any>} */ ({
       handle(input,data,context){
         if(input.fieldKey==='question'&&input.key==='Enter'&&!input.shiftKey){
           return {kind:'focus',target:{fieldKey:'option:'+data.options[0].id,offset:'start'}}
@@ -638,7 +638,7 @@ export function createPollPlugin(config={}){
             try{
               const results=await snapshot.dataSource.vote({
                 pollId,
-                optionIds,
+                optionIds:[...optionIds],
                 revision,
                 signal:pendingVote.signal,
               })
@@ -651,8 +651,12 @@ export function createPollPlugin(config={}){
                 voteController=null
                 submitting=false
                 if(current){
-                  if(voteFailure)report(voteFailure.error)
-                  else refreshRuntime()
+                  if(voteFailure){
+                    // Live results may have changed the visible selection during submission.
+                    selected=new Set(optionIds)
+                    hasPendingSelection=true
+                    report(voteFailure.error)
+                  }else refreshRuntime()
                 }
               }
               pendingVote.abort()

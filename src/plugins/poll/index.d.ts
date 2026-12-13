@@ -9,7 +9,7 @@ import type {} from './locale/keys.js'
 /**
  * Create an immutable Poll block definition with optional remote loading, voting, and live result subscription.
  * @param {{allowVoting?:boolean,dataSource?:PollDataSource,onError?:(error:unknown)=>void|Promise<void>,maxVoters?:number,compareRevisions?:(next:string,current:string)=>number,injectStyles?:boolean,css?:string}} [config]
- * @returns {import('../../plugin-kit/types.js').BlockPluginDefinition<any>}
+ * @returns {import('@shelamkoff/rector-model/plugin-kit/types').BlockPluginDefinition<any>}
  */
 export function createPollPlugin(config?: {
     allowVoting?: boolean;

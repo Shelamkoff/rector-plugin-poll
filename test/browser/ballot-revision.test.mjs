@@ -65,11 +65,52 @@ window.ballotState = () => ({
 })
 `
 
+const retryFixture = `
+import { createEditor } from '@shelamkoff/rector-core'
+import { createPollPlugin } from '@shelamkoff/rector-plugin-poll'
+import { EditorRenderer } from '@shelamkoff/rector-renderer'
+import { createPollRenderer } from '@shelamkoff/rector-renderer-poll'
+
+const holder = document.body.appendChild(document.createElement('main'))
+const data = { version: '2.0.0', blocks: [{
+  id: 'district-poll', type: 'poll', dataVersion: 1,
+  data: { pollId: 'district-7', question: 'Choose a route', type: 'single',
+    resultsMode: 'always', options: [{ id: 'north', text: 'North' }, { id: 'south', text: 'South' }] },
+}] }
+const results = (revision, choice) => ({
+  revision, total: 3, currentUserVote: [choice],
+  options: [{ id: 'north', votes: 2 }, { id: 'south', votes: 1 }],
+})
+window.start = surface => {
+  const calls = window.calls = []
+  const dataSource = {
+    async load() { return results('1', 'north') },
+    subscribe({ onUpdate }) { window.publish = revision => onUpdate(results(revision, 'north')) },
+    async vote({ optionIds, revision }) {
+      calls.push({ optionIds: [...optionIds], revision })
+      if (calls.length === 1) return new Promise((resolve, reject) => {
+        window.refuse = () => reject(new Error('Offline'))
+      })
+      return results('4', 'south')
+    },
+  }
+  const config = { dataSource, onError(error) { window.failure = error.message } }
+  if (surface === 'editor') {
+    window.editor = createEditor({ holder, injectStyles: false, data,
+      plugins: [createPollPlugin({ allowVoting: true, ...config })] })
+  } else {
+    const viewer = window.editor = new EditorRenderer({ injectStyles: false })
+    viewer.registerRenderer(createPollRenderer(viewer.getClassPrefix(), {}, config))
+    viewer.renderTo(data, holder)
+  }
+}
+`
+
 // A retained consumer installation can provide Rector Core, esbuild and Playwright.
 // Set RECTOR_TEST_GRAPH to its directory and optionally RECTOR_TEST_PLAYWRIGHT
 // to the entry point of a separate local Playwright installation.
 // RECTOR_TEST_BROWSER selects chromium (default), webkit or firefox.
-test('a live update during Vote repaint submits the displayed ballot once', { timeout: 20_000 }, async () => {
+async function withPage(contents, exercise) {
   const graph = resolve(process.env.RECTOR_TEST_GRAPH ?? fileURLToPath(new URL('../..', import.meta.url)))
   const depend = createRequire(join(graph, 'package.json'))
   const { build } = depend('esbuild')
@@ -81,7 +122,7 @@ test('a live update during Vote repaint submits the displayed ballot once', { ti
     : fileURLToPath(new URL('../../src/plugins/poll/index.js', import.meta.url))
   const bundle = await build({
     absWorkingDir: graph,
-    stdin: { contents: fixture, resolveDir: graph, sourcefile: 'ballot-revision-fixture.js' },
+    stdin: { contents, resolveDir: graph, sourcefile: 'ballot-revision-fixture.js' },
     nodePaths: [join(graph, 'node_modules')],
     alias: { '@shelamkoff/rector-plugin-poll': pollEntry },
     bundle: true,
@@ -116,6 +157,17 @@ test('a live update during Vote repaint submits the displayed ballot once', { ti
       return url.origin === origin ? route.continue() : route.abort()
     })
     await page.goto(origin)
+    await exercise(page)
+    assert.deepEqual(errors, [])
+    await page.evaluate(() => window.editor.destroy())
+  } finally {
+    await browser?.close()
+    server.close()
+  }
+}
+
+test('a live update during Vote repaint submits the displayed ballot once', { timeout: 20_000 }, async () => {
+  await withPage(fixture, async page => {
     await page.getByRole('button', { name: 'Select option: North', exact: true }).click({ timeout: 5_000 })
     const submit = page.getByRole('button', { name: 'Vote', exact: true })
     await submit.focus()
@@ -127,10 +179,26 @@ test('a live update during Vote repaint submits the displayed ballot once', { ti
       pending: [{ label: 'Submitting…', disabled: true }],
       buttons: [{ label: 'Vote', disabled: false }],
     })
-    assert.deepEqual(errors, [])
-    await page.evaluate(() => window.editor.destroy())
-  } finally {
-    await browser?.close()
-    server.close()
-  }
+  })
 })
+
+for (const surface of ['editor', 'renderer']) {
+  test(surface + ' retries a failed vote with the submitted choice and latest live revision', { timeout: 20_000 }, async () => {
+    await withPage(retryFixture, async page => {
+      await page.evaluate(surface => window.start(surface), surface)
+      const choices = page.locator('main button[aria-pressed]')
+      const vote = page.getByRole('button', { name: 'Vote', exact: true })
+      await choices.nth(1).click()
+      await vote.click()
+      await page.evaluate(() => { window.publish('2'); window.refuse() })
+      await page.waitForFunction(() => window.failure === 'Offline')
+      await page.evaluate(() => window.publish('3'))
+      await vote.click()
+      assert.deepEqual(await page.evaluate(() => window.calls), [
+        { optionIds: ['south'], revision: '1' },
+        { optionIds: ['south'], revision: '3' },
+      ])
+      assert.equal(await choices.nth(1).getAttribute('aria-pressed'), 'true')
+    })
+  })
+}

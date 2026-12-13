@@ -30,11 +30,11 @@ export function applyLocalPollVote(current: PollResults | undefined, previousIds
  */
 export function shouldAcceptPollRevision(next: string | undefined, current: string | undefined, compare: ((next: string, current: string) => number) | undefined): boolean;
 /**
- * @typedef {import('./blockDataTypes.js').PollOption} PollOption
- * @typedef {import('./blockDataTypes.js').PollOptionResult} PollOptionResult
- * @typedef {import('./blockDataTypes.js').PollVoter} PollVoter
- * @typedef {import('./blockDataTypes.js').PollResults} PollResults
- * @typedef {import('./blockDataTypes.js').PollData} PollData
+ * @typedef {import('@shelamkoff/rector-model/shared/blockDataTypes.js').PollOption} PollOption
+ * @typedef {import('@shelamkoff/rector-model/shared/blockDataTypes.js').PollOptionResult} PollOptionResult
+ * @typedef {import('@shelamkoff/rector-model/shared/blockDataTypes.js').PollVoter} PollVoter
+ * @typedef {import('@shelamkoff/rector-model/shared/blockDataTypes.js').PollResults} PollResults
+ * @typedef {import('@shelamkoff/rector-model/shared/blockDataTypes.js').PollData} PollData
  */
 export const POLL_RESULTS_MODES: readonly string[];
 export type PollOption = import("@shelamkoff/rector-model/shared/blockDataTypes.js").PollOption;
