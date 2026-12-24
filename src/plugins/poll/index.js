@@ -347,6 +347,7 @@ export function createPollPlugin(config={}){
             if(resultVisible()&&!loading){
               const results=document.createElement('div')
               results.className='oe-poll__results'
+              results.setAttribute('data-oe-clipboard-ignore','')
               for(const option of data.options){
                 const row=document.createElement('div')
                 row.className='oe-poll__result-row'
@@ -376,6 +377,7 @@ export function createPollPlugin(config={}){
               if(runtime.voters?.length){
                 const section=document.createElement('div')
                 section.className='oe-poll__voters'
+                section.setAttribute('data-oe-clipboard-ignore','')
                 const heading=document.createElement('div')
                 heading.className='oe-poll__voters-title'
                 heading.textContent=runtimeContext.t('voters','Voters')+': '+(runtime.votersTotal??runtime.voters.length)
@@ -460,6 +462,7 @@ export function createPollPlugin(config={}){
               const status=document.createElement('div')
               const errorVisible=failed&&!loading&&!submitting
               status.className='oe-poll__status'+(errorVisible?' oe-poll__status--error':'')
+              status.setAttribute('data-oe-clipboard-ignore','')
               status.setAttribute('role',errorVisible?'alert':'status')
               status.textContent=loading?runtimeContext.t('loading','Loading...')
                 :submitting?runtimeContext.t('submitting','Submitting...')
@@ -748,6 +751,8 @@ export function createPollPlugin(config={}){
               // not admit arbitrary author DOM between core completions.
               view.completedHtml=html
               if(allowVoting&&view.choice.parentNode===view.row){
+                // The result HTML is already saved. Flatten breaks only in this detached label copy.
+                for(const br of container.querySelectorAll('br'))br.replaceWith(' ')
                 const label=container.textContent?.trim()||view.placeholder
                 view.choice.setAttribute('aria-label',selectOptionLabel+': '+label)
               }

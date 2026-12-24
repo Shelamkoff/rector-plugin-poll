@@ -34,8 +34,12 @@
   "dependencies": {
     "@shelamkoff/rector-model": "2.0.1"
   },
+  "devDependencies": {
+    "@shelamkoff/rector-core": "2.0.1",
+    "jsdom": "27.4.0"
+  },
   "scripts": {
-    "test": "node --test tests/*.test.mjs",
+    "test": "cd tests && node --test",
     "test:browser": "node --test test/browser/ballot-revision.test.mjs"
   }
 }
