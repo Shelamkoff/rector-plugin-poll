@@ -164,7 +164,9 @@ export function createPollPlugin(config={}){
           let hasPendingSelection=false
           let hasVoted=(runtime.currentUserVote?.length??0)>0
           let loading=false
-          let failed=false
+          let loadFailed=false
+          /** @type {string[] | null} */
+          let failedVote=null
           let submitting=false
           let controller=null
           let voteController=null
@@ -207,9 +209,10 @@ export function createPollPlugin(config={}){
             }
           }
 
-          const report=(error,repaint=true)=>{
+          const report=(error,repaint=true,optionIds=null)=>{
             if(!dead){
-              failed=true
+              if(optionIds)failedVote=optionIds
+              else loadFailed=true
               if(repaint){
                 try{projectRuntime()}
                 catch(presentationError){
@@ -239,9 +242,14 @@ export function createPollPlugin(config={}){
               throw error
             }
             if(!active())return false
-            if(fromVote){hasVoted=true;hasPendingSelection=false}
+            if(fromVote){hasVoted=true;hasPendingSelection=false;failedVote=null}
             if(!accepted)return false
-            failed=false
+            loadFailed=false
+            const confirmed=normalized.currentUserVote
+            if(failedVote&&confirmed?.length===failedVote.length&&failedVote.every(id=>confirmed.includes(id))){
+              failedVote=null
+              if(confirmed.length===selected.size&&confirmed.every(id=>selected.has(id)))hasPendingSelection=false
+            }
             runtime=normalized
             if((!hasPendingSelection||submitting)&&normalized.currentUserVote){
               selected=new Set(normalized.currentUserVote)
@@ -458,15 +466,16 @@ export function createPollPlugin(config={}){
               wrapper.appendChild(actions)
             }
 
-            if(loading||submitting||failed){
+            if(loading||submitting||loadFailed||failedVote){
               const status=document.createElement('div')
-              const errorVisible=failed&&!loading&&!submitting
+              const errorVisible=!loading&&!submitting
               status.className='oe-poll__status'+(errorVisible?' oe-poll__status--error':'')
               status.setAttribute('data-oe-clipboard-ignore','')
               status.setAttribute('role',errorVisible?'alert':'status')
               status.textContent=loading?runtimeContext.t('loading','Loading...')
                 :submitting?runtimeContext.t('submitting','Submitting...')
-                  :runtimeContext.t('loadError','Could not load poll results')
+                  :failedVote?runtimeContext.t('voteError','Could not submit your vote')
+                    :runtimeContext.t('loadError','Could not load poll results')
               body.appendChild(status)
             }
           }
@@ -518,7 +527,8 @@ export function createPollPlugin(config={}){
             if(dead||context.signal.aborted||version!==connectionVersion)return
             submitting=false
             loading=false
-            failed=false
+            loadFailed=false
+            failedVote=null
             if(!snapshot.dataSource||!data.pollId)return
             const Ctor=document.defaultView?.AbortController??AbortController
             const connectionController=new Ctor()
@@ -595,7 +605,7 @@ export function createPollPlugin(config={}){
             const previous=[...(runtime.currentUserVote??[])]
             const optionIds=[...selected]
             if(snapshot.dataSource&&!data.pollId){
-              report(new Error('Poll dataSource requires a non-empty pollId'))
+              report(new Error('Poll dataSource requires a non-empty pollId'),true,optionIds)
               return
             }
             if(!snapshot.dataSource){
@@ -610,7 +620,8 @@ export function createPollPlugin(config={}){
               return
             }
             const pollId=data.pollId
-            const revision=runtime.revision
+            const ballot=runtime
+            const revision=ballot.revision
             const needsConnection=!controller||controller.signal.aborted
             const expectedVersion=connectionVersion+(needsConnection?1:0)
             if(needsConnection)connect()
@@ -626,7 +637,6 @@ export function createPollPlugin(config={}){
             const abort=()=>pendingVote.abort(context.signal.reason)
             context.signal.addEventListener('abort',abort,{once:true,signal:pendingVote.signal})
             submitting=true
-            failed=false
             // The canonical read and repaint can retire this ballot before
             // the provider is invoked. Never send its selection to a new poll.
             if(!refreshRuntime()||!canAuthor()||!ownsVote()){
@@ -654,11 +664,19 @@ export function createPollPlugin(config={}){
                 voteController=null
                 submitting=false
                 if(current){
-                  if(voteFailure){
+                  const confirmed=runtime.currentUserVote
+                  if(voteFailure&&runtime!==ballot&&confirmed?.length===optionIds.length
+                    &&optionIds.every(id=>confirmed.includes(id))){
+                    // The subscription confirmed this ballot before the request failed.
+                    failedVote=null
+                    hasPendingSelection=false
+                    refreshRuntime()
+                    observeError(voteFailure.error)
+                  }else if(voteFailure){
                     // Live results may have changed the visible selection during submission.
                     selected=new Set(optionIds)
                     hasPendingSelection=true
-                    report(voteFailure.error)
+                    report(voteFailure.error,true,optionIds)
                   }else refreshRuntime()
                 }
               }

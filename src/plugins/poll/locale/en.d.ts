@@ -16,6 +16,7 @@ declare const _default: {
     'plugin.poll.loading': string;
     'plugin.poll.submitting': string;
     'plugin.poll.loadError': string;
+    'plugin.poll.voteError': string;
     'plugin.poll.emptyResults': string;
     'plugin.poll.voters': string;
     'plugin.poll.anonymousVoter': string;

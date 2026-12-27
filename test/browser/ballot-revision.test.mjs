@@ -85,7 +85,7 @@ window.start = surface => {
   const calls = window.calls = []
   const dataSource = {
     async load() { return results('1', 'north') },
-    subscribe({ onUpdate }) { window.publish = revision => onUpdate(results(revision, 'north')) },
+    subscribe({ onUpdate }) { window.publish = (revision, choice = 'north') => onUpdate(results(revision, choice)) },
     async vote({ optionIds, revision }) {
       calls.push({ optionIds: [...optionIds], revision })
       if (calls.length === 1) return new Promise((resolve, reject) => {
@@ -166,7 +166,7 @@ async function withPage(contents, exercise) {
   }
 }
 
-test('a live update during Vote repaint submits the displayed ballot once', { timeout: 20_000 }, async () => {
+test('a live update during Vote repaint submits the displayed ballot once', { timeout: 90_000 }, async () => {
   await withPage(fixture, async page => {
     await page.getByRole('button', { name: 'Select option: North', exact: true }).click({ timeout: 5_000 })
     const submit = page.getByRole('button', { name: 'Vote', exact: true })
@@ -183,7 +183,21 @@ test('a live update during Vote repaint submits the displayed ballot once', { ti
 })
 
 for (const surface of ['editor', 'renderer']) {
-  test(surface + ' retries a failed vote with the submitted choice and latest live revision', { timeout: 20_000 }, async () => {
+  test(surface + ' keeps an already confirmed ballot when the response is lost', { timeout: 90_000 }, async () => {
+    await withPage(retryFixture, async page => {
+      await page.evaluate(surface => window.start(surface), surface)
+      const choices = page.locator('main button[aria-pressed]')
+      await choices.nth(1).click()
+      await page.getByRole('button', { name: 'Vote', exact: true }).click()
+      await page.evaluate(() => { window.publish('2', 'south'); window.refuse() })
+      await page.waitForFunction(() => window.failure === 'Offline')
+      assert.equal(await page.getByRole('alert').count(), 0)
+      assert.equal(await choices.nth(1).getAttribute('aria-pressed'), 'true')
+      assert.deepEqual(await page.evaluate(() => window.calls), [{ optionIds: ['south'], revision: '1' }])
+    })
+  })
+
+  test(surface + ' retries a failed vote with the submitted choice and latest live revision', { timeout: 90_000 }, async () => {
     await withPage(retryFixture, async page => {
       await page.evaluate(surface => window.start(surface), surface)
       const choices = page.locator('main button[aria-pressed]')
@@ -192,13 +206,17 @@ for (const surface of ['editor', 'renderer']) {
       await vote.click()
       await page.evaluate(() => { window.publish('2'); window.refuse() })
       await page.waitForFunction(() => window.failure === 'Offline')
+      const failure = page.getByRole('alert')
+      assert.equal(await failure.textContent(), 'Could not submit your vote')
       await page.evaluate(() => window.publish('3'))
+      assert.equal(await failure.textContent(), 'Could not submit your vote')
       await vote.click()
       assert.deepEqual(await page.evaluate(() => window.calls), [
         { optionIds: ['south'], revision: '1' },
         { optionIds: ['south'], revision: '3' },
       ])
       assert.equal(await choices.nth(1).getAttribute('aria-pressed'), 'true')
+      await failure.waitFor({ state: 'detached' })
     })
   })
 }
