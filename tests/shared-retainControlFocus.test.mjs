@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { getEventListeners } from 'node:events'
-import { retainControlFocus } from '../src/plugins/shared/retainControlFocus.js'
+import { retainControlFocus } from '@shelamkoff/rector-model/plugins/shared/retainControlFocus.js'
 
 class Element {
   constructor(document, tag, parent = null) {

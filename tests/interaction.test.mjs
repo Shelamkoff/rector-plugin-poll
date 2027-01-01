@@ -4,10 +4,10 @@ import { JSDOM } from 'jsdom'
 import { createEditor } from '@shelamkoff/rector-core'
 import { createPollPlugin } from '@shelamkoff/rector-plugin-poll'
 
-test('limiting visible voters keeps the total and the original ballot intact', t => {
+test('limiting visible voters preserves saved voter records through a local vote and history', t => {
   const { window } = new JSDOM('<main></main>', { url: 'https://reader.test/', pretendToBeVisual: true })
   const holder = window.document.querySelector('main')
-  const plugin = createPollPlugin({ injectStyles: false, maxVoters: 1 })
+  const plugin = createPollPlugin({ injectStyles: false, maxVoters: 1, allowVoting: true })
   const initial = {
     pollId: 'trip', type: 'single', resultsMode: 'always', question: 'Trip?',
     options: [{ id: 'a', text: 'North' }, { id: 'b', text: 'West' }],
@@ -32,4 +32,16 @@ test('limiting visible voters keeps the total and the original ballot intact', t
   assert.equal(section.querySelector('img').getAttribute('src'), '/ada.png')
   assert.equal(saved().initialResults.voters.length, 2)
   assert.equal(editor.canUndo, false)
+
+  holder.querySelector('button[data-option-id="b"]').click()
+  holder.querySelector('.oe-poll__submit').click()
+  const voted = saved().initialResults
+  assert.equal(voted.total, 4)
+  assert.deepEqual(voted.voters, initial.initialResults.voters)
+  assert.equal(holder.querySelectorAll('.oe-poll__voters li').length, 1)
+  assert.ok(editor.undo())
+  assert.deepEqual(saved().initialResults, initial.initialResults)
+  assert.ok(editor.redo())
+  assert.deepEqual(saved().initialResults, voted)
+  assert.equal(holder.querySelectorAll('.oe-poll__voters li').length, 1)
 })

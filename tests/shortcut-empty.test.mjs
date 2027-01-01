@@ -45,6 +45,29 @@ test('Poll Backspace removes a visually empty HTML option as v1 does', () => {
   }
 })
 
+test('Backspace withdraws only the last choice of a local ballot and preserves provider totals', () => {
+  const remove = (currentUserVote, dataSource) => {
+    const { shortcuts } = createPollPlugin({ dataSource }).capabilities
+    const data = {
+      pollId: 'trip', question: 'Where?', type: 'multiple', resultsMode: 'always',
+      options: [{ id: 'a', text: '' }, { id: 'b', text: 'North' }, { id: 'c', text: 'West' }],
+      initialResults: {
+        total: 3, currentUserVote,
+        options: [{ id: 'a', votes: 1 }, { id: 'b', votes: 2 }, { id: 'c', votes: 1 }],
+      },
+    }
+    const result = shortcuts.handle(backspace('option:a'), data, {
+      ownerDocument: ownerDocument(), fieldLength: () => 5,
+    })
+    return result.data.initialResults
+  }
+  const options = [{ id: 'b', votes: 2 }, { id: 'c', votes: 1 }]
+  assert.deepEqual(remove(['a']), { total: 2, options, currentUserVote: [] })
+  assert.deepEqual(remove(['a', 'c']), { total: 3, options, currentUserVote: ['c'] })
+  const provider = { async load() {}, async vote() {} }
+  assert.deepEqual(remove(['a'], provider), { total: 3, options, currentUserVote: [] })
+})
+
 test('Poll Backspace does not remove a visually nonempty option or violate two-option minimum', () => {
   const capability = createPollPlugin({ injectStyles: false }).capabilities.shortcuts
   const items = [
